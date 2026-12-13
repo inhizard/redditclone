@@ -4,7 +4,9 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"redditclone/internal/handler"
 	"redditclone/internal/middleware"
+	"redditclone/internal/post"
 )
 
 func main() {
@@ -23,6 +25,11 @@ func main() {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "./static/html/index.html")
 	})
+
+	posts := post.NewRepository()
+	postHandler := handler.NewPostHandler(posts, logger)
+	mux.HandleFunc("GET /api/posts/", postHandler.List)
+	mux.HandleFunc("GET /api/posts", postHandler.List)
 
 	loggingMiddleware := middleware.LoggingMiddleware(logger)
 
