@@ -1,6 +1,7 @@
 package post
 
 import (
+	"errors"
 	"sync"
 	"time"
 )
@@ -49,4 +50,35 @@ func (r *Repository) List() []*Post {
 		return []*Post{}
 	}
 	return r.posts
+}
+
+func (r *Repository) GetByID(id string) (p *Post, err error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	for i, post := range r.posts {
+		if post.ID == id {
+			r.posts[i].Views++
+			return post, nil
+		}
+	}
+
+	return &Post{}, errors.New("Post not found")
+}
+
+func (r *Repository) GetByCategory(category string) []*Post {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	if r.posts == nil {
+		return []*Post{}
+	}
+
+	categoryPosts := make([]*Post, 0, len(r.posts))
+	for _, post := range r.posts {
+		if post.Category == category {
+			categoryPosts = append(categoryPosts, post)
+		}
+	}
+	return categoryPosts
 }

@@ -30,6 +30,8 @@ func main() {
 	postHandler := handler.NewPostHandler(posts, logger)
 	mux.HandleFunc("GET /api/posts/", postHandler.List)
 	mux.HandleFunc("GET /api/posts", postHandler.List)
+	mux.HandleFunc("GET /api/post/{postId}", postHandler.GetByID)
+	mux.HandleFunc("GET /api/posts/{category}", postHandler.GetByCategory)
 
 	loggingMiddleware := middleware.LoggingMiddleware(logger)
 
