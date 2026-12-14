@@ -30,27 +30,18 @@ func (h *PostHandler) List(w http.ResponseWriter, _ *http.Request) {
 		return b.Score - a.Score
 	})
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(posts); err != nil {
-		h.logger.Error("Encoding error", "error", err)
-	}
+	h.writeJSON(w, http.StatusOK, posts)
 }
 
 func (h *PostHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	post, err := h.posts.GetByID(r.PathValue("postId"))
 
-	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
-		if err := json.NewEncoder(w).Encode(map[string]string{"message": err.Error()}); err != nil {
-			h.logger.Error("Encoding error", "error", err)
-		}
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"message": err.Error()})
 		return
 	}
 
-	if err := json.NewEncoder(w).Encode(post); err != nil {
-		h.logger.Error("Encoding error", "error", err)
-	}
+	h.writeJSON(w, http.StatusOK, post)
 }
 
 func (h *PostHandler) GetByCategory(w http.ResponseWriter, r *http.Request) {
@@ -60,8 +51,13 @@ func (h *PostHandler) GetByCategory(w http.ResponseWriter, r *http.Request) {
 		return b.Score - a.Score
 	})
 
+	h.writeJSON(w, http.StatusOK, posts)
+}
+
+func (h *PostHandler) writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(posts); err != nil {
-		h.logger.Error("Encoding error", "error", err)
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		h.logger.Error("Encode error", "error", err)
 	}
 }
