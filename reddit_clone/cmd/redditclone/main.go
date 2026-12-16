@@ -34,14 +34,18 @@ func main() {
 	})
 
 	posts := post.NewRepository()
-	postHandler := handler.NewPostHandler(posts, logger)
+	postHandler := handler.NewPostHandler(posts)
 	mux.HandleFunc("GET /api/posts/", postHandler.List)
 	mux.HandleFunc("GET /api/posts", postHandler.List)
 	mux.HandleFunc("GET /api/post/{postId}", postHandler.GetByID)
 	mux.HandleFunc("GET /api/posts/{category}", postHandler.GetByCategory)
+	mux.Handle(
+		"POST /api/posts",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Add)),
+	)
 
 	users := user.NewRepository()
-	userHandler := handler.NewUserHandler(users, secret, logger)
+	userHandler := handler.NewUserHandler(users, secret)
 	mux.HandleFunc("POST /api/register", userHandler.Register)
 	mux.HandleFunc("POST /api/login", userHandler.Login)
 
