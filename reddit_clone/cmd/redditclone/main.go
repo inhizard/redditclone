@@ -43,6 +43,10 @@ func main() {
 		"POST /api/posts",
 		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Add)),
 	)
+	mux.Handle(
+		"POST /api/posts/",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Add)),
+	)
 
 	users := user.NewRepository()
 	userHandler := handler.NewUserHandler(users, secret)
