@@ -2,25 +2,28 @@ package handler
 
 import (
 	"encoding/json"
-	"log/slog"
 	"net/http"
+	"redditclone/internal/middleware"
 	"redditclone/internal/post"
 	"slices"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 type PostRepository interface {
 	List() []*post.Post
 	GetByID(string) (*post.Post, error)
 	GetByCategory(string) []*post.Post
+	Add(*post.Post) (*post.Post, error)
 }
 
 type PostHandler struct {
-	posts  PostRepository
-	logger *slog.Logger
+	posts PostRepository
 }
 
-func NewPostHandler(posts PostRepository, logger *slog.Logger) *PostHandler {
-	return &PostHandler{posts: posts, logger: logger}
+func NewPostHandler(posts PostRepository) *PostHandler {
+	return &PostHandler{posts: posts}
 }
 
 func (h *PostHandler) List(w http.ResponseWriter, _ *http.Request) {
@@ -30,18 +33,20 @@ func (h *PostHandler) List(w http.ResponseWriter, _ *http.Request) {
 		return b.Score - a.Score
 	})
 
-	h.writeJSON(w, http.StatusOK, posts)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(posts)
 }
 
 func (h *PostHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	post, err := h.posts.GetByID(r.PathValue("postId"))
 
 	if err != nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"message": err.Error()})
+		http.Error(w, `{"message": "post not found"}`, http.StatusNotFound)
 		return
 	}
 
-	h.writeJSON(w, http.StatusOK, post)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(post)
 }
 
 func (h *PostHandler) GetByCategory(w http.ResponseWriter, r *http.Request) {
@@ -51,13 +56,49 @@ func (h *PostHandler) GetByCategory(w http.ResponseWriter, r *http.Request) {
 		return b.Score - a.Score
 	})
 
-	h.writeJSON(w, http.StatusOK, posts)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(posts)
 }
 
-func (h *PostHandler) writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(value); err != nil {
-		h.logger.Error("Encode error", "error", err)
+func (h *PostHandler) Add(w http.ResponseWriter, r *http.Request) {
+	var p post.Post
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		http.Error(w, `{"error": "bad request"}`, http.StatusBadRequest)
+		return
 	}
+
+	user, ok := middleware.GetUser(r.Context())
+	if !ok {
+		http.Error(w, `{"error": "auth error"}`, http.StatusInternalServerError)
+		return
+	}
+
+	p.ID = uuid.NewString()
+	p.Score = 0
+	p.Author = &post.User{
+		ID:       user.ID,
+		Username: user.Username,
+	}
+	p.Created = time.Now()
+	p.Votes = make([]*post.Vote, 0)
+	p.Comments = make([]*post.Comment, 0)
+	p.Vote(user.ID, 1)
+
+	newPost, err := h.posts.Add(&p)
+	if err != nil {
+		http.Error(w, `{"error": "db error"}`, http.StatusInternalServerError)
+		return
+	}
+
+	newPost.CalculateUpvotePercentage()
+
+	resp, err := json.Marshal(newPost)
+	if err != nil {
+		http.Error(w, `{"error": "json marshal error"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	w.Write(resp)
 }

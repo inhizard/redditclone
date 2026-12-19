@@ -82,3 +82,10 @@ func (r *Repository) GetByCategory(category string) []*Post {
 	}
 	return categoryPosts
 }
+
+func (r *Repository) Add(post *Post) (*Post, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.posts = append(r.posts, post)
+	return post, nil
+}
