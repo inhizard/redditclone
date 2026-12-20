@@ -49,6 +49,14 @@ func main() {
 		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Add)),
 	)
 	mux.HandleFunc("GET /api/user/{username}", postHandler.GetByUsername)
+	mux.Handle(
+		"POST /api/post/{postId}",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.AddComment)),
+	)
+	mux.Handle(
+		"DELETE /api/post/{postId}/{commentId}",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.DeleteComment)),
+	)
 
 	userHandler := handler.NewUserHandler(users, secret)
 	mux.HandleFunc("POST /api/register", userHandler.Register)

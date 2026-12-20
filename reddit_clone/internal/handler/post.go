@@ -8,7 +8,9 @@ import (
 	"redditclone/internal/post"
 	"redditclone/internal/user"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -19,6 +21,8 @@ type PostRepository interface {
 	GetByCategory(string) []*post.Post
 	GetByUsername(string) []*post.Post
 	Add(*post.Post) (*post.Post, error)
+	AddComment(string, *post.Comment) (*post.Post, error)
+	DeleteComment(string, string, string) (*post.Post, error)
 }
 
 type PostHandler struct {
@@ -107,6 +111,74 @@ func (h *PostHandler) Add(w http.ResponseWriter, r *http.Request) {
 	w.Write(resp)
 }
 
+func (h *PostHandler) AddComment(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Comment string `json:"comment"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "bad request")
+		return
+	}
+	if strings.TrimSpace(req.Comment) == "" || utf8.RuneCountInString(req.Comment) > 2000 {
+		writeValidationError(w, "comment", "must be 1-2000 characters long")
+		return
+	}
+
+	currentUser, ok := middleware.GetUser(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	comment := &post.Comment{
+		ID:      uuid.NewString(),
+		Author:  &post.User{ID: currentUser.ID, Username: currentUser.Username},
+		Body:    req.Comment,
+		Created: time.Now(),
+	}
+
+	updated, err := h.posts.AddComment(r.PathValue("postId"), comment)
+	if errors.Is(err, post.ErrPostNotFound) {
+		writeJSONError(w, http.StatusNotFound, "post not found")
+		return
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(updated)
+}
+
+func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
+	currentUser, ok := middleware.GetUser(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	updated, err := h.posts.DeleteComment(r.PathValue("postId"), r.PathValue("commentId"), currentUser.ID)
+	switch {
+	case errors.Is(err, post.ErrPostNotFound):
+		writeJSONError(w, http.StatusNotFound, "post not found")
+		return
+	case errors.Is(err, post.ErrCommentNotFound):
+		writeJSONError(w, http.StatusNotFound, "comment not found")
+		return
+	case errors.Is(err, post.ErrForbidden):
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	case err != nil:
+		writeJSONError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(updated)
+}
+
 func (h *PostHandler) GetByUsername(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 
@@ -128,4 +200,10 @@ func (h *PostHandler) GetByUsername(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(posts)
+}
+
+func writeJSONError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"message": message})
 }

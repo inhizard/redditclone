@@ -15,7 +15,7 @@ type Post struct {
 	Views            int        `json:"views"`
 	Votes            []*Vote    `json:"votes"`
 	Comments         []*Comment `json:"comments"`
-	UpvotePercentage int        `json:"upvote_percentage"`
+	UpvotePercentage int        `json:"upvotePercentage"`
 }
 
 type User struct {
@@ -72,5 +72,9 @@ func (p *Post) CalculateUpvotePercentage() {
 		}
 	}
 	totalVotes := upvotes + downvotes
+	if totalVotes == 0 {
+		p.UpvotePercentage = 0
+		return
+	}
 	p.UpvotePercentage = (upvotes * 100) / totalVotes
 }

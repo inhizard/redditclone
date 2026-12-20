@@ -8,6 +8,12 @@ import (
 	"time"
 )
 
+var (
+	ErrPostNotFound    = errors.New("post not found")
+	ErrCommentNotFound = errors.New("comment not found")
+	ErrForbidden       = errors.New("not enough permissions")
+)
+
 type Repository struct {
 	mu    sync.RWMutex
 	posts []*Post
@@ -55,8 +61,8 @@ func (r *Repository) List() []*Post {
 }
 
 func (r *Repository) GetByID(id string) (p *Post, err error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
 	for i, post := range r.posts {
 		if post.ID == id {
@@ -100,6 +106,47 @@ func (r *Repository) GetByUsername(username string) []*Post {
 		return b.Created.Compare(a.Created)
 	})
 	return result
+}
+
+func (r *Repository) AddComment(postID string, comment *Comment) (*Post, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, post := range r.posts {
+		if post.ID == postID {
+			post.Comments = append(post.Comments, comment)
+			return post, nil
+		}
+	}
+	return nil, ErrPostNotFound
+}
+
+func (r *Repository) DeleteComment(postID, commentID, actorID string) (*Post, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, post := range r.posts {
+		if post.ID != postID {
+			continue
+		}
+
+		for i, comment := range post.Comments {
+			if comment.ID != commentID {
+				continue
+			}
+
+			canDelete := (post.Author != nil && post.Author.ID == actorID) ||
+				(comment.Author != nil && comment.Author.ID == actorID)
+			if !canDelete {
+				return nil, ErrForbidden
+			}
+
+			post.Comments = append(post.Comments[:i], post.Comments[i+1:]...)
+			return post, nil
+		}
+		return nil, ErrCommentNotFound
+	}
+	return nil, ErrPostNotFound
 }
 
 func (r *Repository) Add(post *Post) (*Post, error) {
