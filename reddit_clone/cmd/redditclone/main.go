@@ -58,6 +58,10 @@ func main() {
 		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.DeleteComment)),
 	)
 	mux.Handle(
+		"DELETE /api/post/{postId}",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Delete)),
+	)
+	mux.Handle(
 		"GET /api/post/{postId}/upvote",
 		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Upvote)),
 	)

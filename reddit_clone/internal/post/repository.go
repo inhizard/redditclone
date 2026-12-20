@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 )
 
 var (
@@ -20,34 +19,7 @@ type Repository struct {
 }
 
 func NewRepository() *Repository {
-	return &Repository{
-		posts: []*Post{
-			{
-				ID:               "507f1f77bcf86cd799439012",
-				Title:            "The Go programming language",
-				Type:             "link",
-				URL:              "https://go.dev/",
-				Category:         "programming",
-				Author:           &User{ID: "507f1f77bcf86cd799439011", Username: "alice"},
-				Created:          time.Date(2026, time.November, 2, 10, 0, 0, 0, time.UTC),
-				Score:            1,
-				Votes:            []*Vote{{User: "507f1f77bcf86cd799439011", Vote: 1}},
-				Comments:         []*Comment{},
-				UpvotePercentage: 100,
-			},
-			{
-				ID:       "507f1f77bcf86cd799439014",
-				Title:    "A new Go-powered Reddit clone",
-				Type:     "text",
-				Text:     "Our first posts are now served by a Go backend!",
-				Category: "news",
-				Author:   &User{ID: "507f1f77bcf86cd799439015", Username: "bob"},
-				Created:  time.Date(2026, time.November, 2, 11, 0, 0, 0, time.UTC),
-				Votes:    []*Vote{},
-				Comments: []*Comment{},
-			},
-		},
-	}
+	return &Repository{}
 }
 
 func (r *Repository) List() []*Post {
@@ -147,6 +119,25 @@ func (r *Repository) DeleteComment(postID, commentID, actorID string) (*Post, er
 		return nil, ErrCommentNotFound
 	}
 	return nil, ErrPostNotFound
+}
+
+func (r *Repository) Delete(postID, actorID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for i, post := range r.posts {
+		if post.ID != postID {
+			continue
+		}
+
+		if post.Author == nil || (post.Author.ID != actorID && !post.Author.Admin) {
+			return ErrForbidden
+		}
+
+		r.posts = append(r.posts[:i], r.posts[i+1:]...)
+		return nil
+	}
+	return ErrPostNotFound
 }
 
 func (r *Repository) Vote(postID, userID string, vote int) (*Post, error) {

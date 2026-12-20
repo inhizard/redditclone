@@ -23,6 +23,7 @@ type PostRepository interface {
 	Add(*post.Post) (*post.Post, error)
 	AddComment(string, *post.Comment) (*post.Post, error)
 	DeleteComment(string, string, string) (*post.Post, error)
+	Delete(string, string) error
 	Vote(string, string, int) (*post.Post, error)
 }
 
@@ -178,6 +179,30 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(updated)
+}
+
+func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	currentUser, ok := middleware.GetUser(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	err := h.posts.Delete(r.PathValue("postId"), currentUser.ID)
+	switch {
+	case errors.Is(err, post.ErrPostNotFound):
+		writeJSONError(w, http.StatusNotFound, "post not found")
+		return
+	case errors.Is(err, post.ErrForbidden):
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	case err != nil:
+		writeJSONError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"message": "success"})
 }
 
 func (h *PostHandler) Upvote(w http.ResponseWriter, r *http.Request) {
