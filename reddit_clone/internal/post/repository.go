@@ -2,6 +2,8 @@ package post
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -81,6 +83,23 @@ func (r *Repository) GetByCategory(category string) []*Post {
 		}
 	}
 	return categoryPosts
+}
+
+func (r *Repository) GetByUsername(username string) []*Post {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	result := make([]*Post, 0)
+	for _, post := range r.posts {
+		if post.Author != nil && strings.EqualFold(post.Author.Username, username) {
+			result = append(result, post)
+		}
+	}
+
+	slices.SortFunc(result, func(a *Post, b *Post) int {
+		return b.Created.Compare(a.Created)
+	})
+	return result
 }
 
 func (r *Repository) Add(post *Post) (*Post, error) {
