@@ -23,6 +23,7 @@ type PostRepository interface {
 	Add(*post.Post) (*post.Post, error)
 	AddComment(string, *post.Comment) (*post.Post, error)
 	DeleteComment(string, string, string) (*post.Post, error)
+	Vote(string, string, int) (*post.Post, error)
 }
 
 type PostHandler struct {
@@ -169,6 +170,39 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, post.ErrForbidden):
 		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	case err != nil:
+		writeJSONError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(updated)
+}
+
+func (h *PostHandler) Upvote(w http.ResponseWriter, r *http.Request) {
+	h.setVote(w, r, 1)
+}
+
+func (h *PostHandler) Downvote(w http.ResponseWriter, r *http.Request) {
+	h.setVote(w, r, -1)
+}
+
+func (h *PostHandler) Unvote(w http.ResponseWriter, r *http.Request) {
+	h.setVote(w, r, 0)
+}
+
+func (h *PostHandler) setVote(w http.ResponseWriter, r *http.Request, vote int) {
+	currentUser, ok := middleware.GetUser(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	updated, err := h.posts.Vote(r.PathValue("postId"), currentUser.ID, vote)
+	switch {
+	case errors.Is(err, post.ErrPostNotFound):
+		writeJSONError(w, http.StatusNotFound, "post not found")
 		return
 	case err != nil:
 		writeJSONError(w, http.StatusInternalServerError, "internal server error")

@@ -31,7 +31,7 @@ func NewRepository() *Repository {
 				Author:           &User{ID: "507f1f77bcf86cd799439011", Username: "alice"},
 				Created:          time.Date(2026, time.November, 2, 10, 0, 0, 0, time.UTC),
 				Score:            1,
-				Votes:            []*Vote{{User: "507f1f77bcf86cd799439011"}},
+				Votes:            []*Vote{{User: "507f1f77bcf86cd799439011", Vote: 1}},
 				Comments:         []*Comment{},
 				UpvotePercentage: 100,
 			},
@@ -145,6 +145,20 @@ func (r *Repository) DeleteComment(postID, commentID, actorID string) (*Post, er
 			return post, nil
 		}
 		return nil, ErrCommentNotFound
+	}
+	return nil, ErrPostNotFound
+}
+
+func (r *Repository) Vote(postID, userID string, vote int) (*Post, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, post := range r.posts {
+		if post.ID == postID {
+			post.Vote(userID, vote)
+			post.CalculateUpvotePercentage()
+			return post, nil
+		}
 	}
 	return nil, ErrPostNotFound
 }
