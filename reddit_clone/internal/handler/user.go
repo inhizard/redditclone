@@ -17,6 +17,7 @@ import (
 type UserRepository interface {
 	Create(string, string) (*user.User, error)
 	Find(string, string) (*user.User, error)
+	FindByUsername(string) (*user.User, error)
 }
 
 type UserHandler struct {

@@ -2,9 +2,11 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"redditclone/internal/middleware"
 	"redditclone/internal/post"
+	"redditclone/internal/user"
 	"slices"
 	"time"
 
@@ -15,15 +17,17 @@ type PostRepository interface {
 	List() []*post.Post
 	GetByID(string) (*post.Post, error)
 	GetByCategory(string) []*post.Post
+	GetByUsername(string) []*post.Post
 	Add(*post.Post) (*post.Post, error)
 }
 
 type PostHandler struct {
 	posts PostRepository
+	users UserRepository
 }
 
-func NewPostHandler(posts PostRepository) *PostHandler {
-	return &PostHandler{posts: posts}
+func NewPostHandler(posts PostRepository, users UserRepository) *PostHandler {
+	return &PostHandler{posts: posts, users: users}
 }
 
 func (h *PostHandler) List(w http.ResponseWriter, _ *http.Request) {
@@ -101,4 +105,27 @@ func (h *PostHandler) Add(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	w.Write(resp)
+}
+
+func (h *PostHandler) GetByUsername(w http.ResponseWriter, r *http.Request) {
+	username := r.PathValue("username")
+
+	_, err := h.users.FindByUsername(username)
+	if errors.Is(err, user.ErrUserNotFound) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		json.NewEncoder(w).Encode(map[string]string{"message": "user not found"})
+		return
+	}
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]string{"message": "internal server error"})
+		return
+	}
+
+	posts := h.posts.GetByUsername(username)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(posts)
 }

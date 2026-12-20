@@ -41,6 +41,18 @@ func (r *Repository) Create(username, password string) (*User, error) {
 	return u, nil
 }
 
+func (r *Repository) FindByUsername(username string) (*User, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	key := strings.ToLower(username)
+	account, exists := r.users[key]
+	if !exists {
+		return &User{}, ErrUserNotFound
+	}
+	return account.user, nil
+}
+
 func (r *Repository) Find(username, password string) (*User, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

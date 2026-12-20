@@ -33,8 +33,9 @@ func main() {
 		http.ServeFile(w, r, "./static/html/index.html")
 	})
 
+	users := user.NewRepository()
 	posts := post.NewRepository()
-	postHandler := handler.NewPostHandler(posts)
+	postHandler := handler.NewPostHandler(posts, users)
 	mux.HandleFunc("GET /api/posts/", postHandler.List)
 	mux.HandleFunc("GET /api/posts", postHandler.List)
 	mux.HandleFunc("GET /api/post/{postId}", postHandler.GetByID)
@@ -47,8 +48,8 @@ func main() {
 		"POST /api/posts/",
 		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Add)),
 	)
+	mux.HandleFunc("GET /api/user/{username}", postHandler.GetByUsername)
 
-	users := user.NewRepository()
 	userHandler := handler.NewUserHandler(users, secret)
 	mux.HandleFunc("POST /api/register", userHandler.Register)
 	mux.HandleFunc("POST /api/login", userHandler.Login)
