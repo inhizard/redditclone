@@ -49,6 +49,30 @@ func main() {
 		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Add)),
 	)
 	mux.HandleFunc("GET /api/user/{username}", postHandler.GetByUsername)
+	mux.Handle(
+		"POST /api/post/{postId}",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.AddComment)),
+	)
+	mux.Handle(
+		"DELETE /api/post/{postId}/{commentId}",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.DeleteComment)),
+	)
+	mux.Handle(
+		"DELETE /api/post/{postId}",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Delete)),
+	)
+	mux.Handle(
+		"GET /api/post/{postId}/upvote",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Upvote)),
+	)
+	mux.Handle(
+		"GET /api/post/{postId}/downvote",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Downvote)),
+	)
+	mux.Handle(
+		"GET /api/post/{postId}/unvote",
+		middleware.Auth([]byte(secret))(http.HandlerFunc(postHandler.Unvote)),
+	)
 
 	userHandler := handler.NewUserHandler(users, secret)
 	mux.HandleFunc("POST /api/register", userHandler.Register)
